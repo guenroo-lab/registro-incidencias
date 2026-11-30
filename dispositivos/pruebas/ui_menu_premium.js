@@ -24,7 +24,8 @@ function estadoInicial() {
     ],
     personas: [pers('j1', 'Ana Jefa', 'Jefe'), pers('j2', 'Luis Jefe', 'Jefe'), pers('j3', 'Marta Jefa', 'Jefe'),
       pers('o1', 'Beto Operario', 'Operario'), pers('o2', 'Carla Mozo', 'Operario'), pers('o3', 'Diego Mozo', 'Operario'),
-      pers('o4', 'Elena Vidal', 'Operario'), pers('o5', 'Fran Ortega', 'Operario')],
+      pers('o4', 'Elena Vidal', 'Operario'), pers('o5', 'Fran Ortega', 'Operario'),
+      pers('o6', 'Francisco Javier Sanza Velasco', 'Operario'), pers('o7', 'Antonio Javier Sanchez Iglesias', 'Operario')],
     avisos: []
   };
 }
@@ -53,6 +54,10 @@ function estadoInicial() {
   await page.addInitScript(() => { try { localStorage.setItem('rd_clave', 'clave-de-prueba'); } catch (e) {} });
   await page.goto('file://' + path.resolve(__dirname, '../index.html'));
   await page.waitForSelector('.cuadro');
+  // Cerca del fin de turno la web abre sola un aviso de «Cierre de turno» (depende de la hora del reloj): se cierra para que la prueba no dependa de ella.
+  await page.waitForTimeout(500);
+  if (await page.locator('.kback').count()) await page.locator('.kback .fila-botones .btn', { hasText: /cerrar/i }).first().click();
+  await page.waitForFunction(() => !document.querySelector('.kback'));
 
   const cuadro = (n) => page.locator('.cuadro', { hasText: '#' + n }).first();
   const quitarCartel = async () => { if (await page.locator('.cartel').count()) { await page.locator('.cartel').click(); await page.waitForTimeout(100); } };
@@ -81,7 +86,24 @@ function estadoInicial() {
   assert(!(await page.locator('#notaMov').isVisible()), 'la nota es opcional: empieza plegada');
   assert(await page.locator('.pm-addnota').isVisible(), 'hay un botón «Añadir nota»');
   assert(await page.locator('.kmodal .fila-botones .btn:not(.borde)').isDisabled(), 'sin elegir persona, el botón principal no hace nada');
-  assert.strictEqual(await visibles(), 8, 'se ven las 8 personas');
+  assert.strictEqual(await visibles(), 10, 'se ven las 10 personas');
+
+  // 2b) La pantalla de coger ocupa todo el ancho y los nombres (largos) salen enteros
+  const medidas = async () => { await page.waitForTimeout(350); return page.evaluate(() => {
+    const vp = { w: window.innerWidth, h: window.innerHeight };
+    const m = document.querySelector('.kmodal').getBoundingClientRect();
+    const mal = [];
+    document.querySelectorAll('.kmodal .btn-operario.pers').forEach((b) => {
+      const n = b.querySelector('.pers-nom'); const cs = getComputedStyle(n);
+      const rb = b.getBoundingClientRect(), rn = n.getBoundingClientRect();
+      if (cs.webkitLineClamp !== 'none' || cs.overflow !== 'visible' || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || rn.right > rb.right + 1 || rn.bottom > rb.bottom + 1) mal.push(n.textContent);
+    });
+    return { vp, ancho: m.width, alto: m.height, mal };
+  }); };
+  let med = await medidas();
+  assert(med.ancho >= med.vp.w - 20, 'el menú de coger ocupa todo el ancho: ' + med.ancho + ' de ' + med.vp.w);
+  assert.deepStrictEqual(med.mal, [], 'ningún nombre se corta: ' + med.mal.join(' | '));
+  assert(await page.locator('.pm-pers .pers-nom', { hasText: 'Francisco Javier Sanza Velasco' }).count() === 1, 'el nombre largo sale entero');
 
   // 3) Buscar y filtrar por grupo
   await page.locator('.kmodal input[type=search]').fill('luis');
@@ -92,7 +114,7 @@ function estadoInicial() {
   await page.locator('.pm-filtros button', { hasText: 'Jefes' }).click();
   assert.strictEqual(await visibles(), 3, 'el filtro «Jefes» deja los 3 jefes');
   await page.locator('.pm-filtros button', { hasText: 'Todos' }).click();
-  assert.strictEqual(await visibles(), 8, '«Todos» los devuelve');
+  assert.strictEqual(await visibles(), 10, '«Todos» los devuelve');
 
   // 4) Elegir persona + nota → llega bien al servidor
   await page.locator('.btn-operario', { hasText: 'Diego Mozo' }).click();
@@ -168,6 +190,8 @@ function estadoInicial() {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'vertical: sin scroll horizontal');
   await cuadro(6).click();
   await page.waitForSelector('.kmodal.prem');
+  med = await medidas();
+  assert(med.ancho >= 390 - 20 && med.mal.length === 0, 'móvil: ancho completo y nombres enteros: ' + JSON.stringify(med));
   const pie = await page.locator('.pm-pie').boundingBox();
   assert(pie.y + pie.height <= 844, 'el pie con los botones queda dentro de la pantalla: ' + (pie.y + pie.height));
   await page.keyboard.press('Escape');
@@ -177,6 +201,8 @@ function estadoInicial() {
   await page.waitForTimeout(200);
   await cuadro(6).click();
   await page.waitForSelector('.kmodal.prem');
+  med = await medidas();
+  assert(med.mal.length === 0, '1024x600: nombres enteros: ' + med.mal.join(' | '));
   const caja = await page.locator('.kmodal').boundingBox();
   assert(caja.y >= 0 && caja.y + caja.height <= 600, 'el menú cabe en 600 px de alto: ' + JSON.stringify(caja));
   await page.keyboard.press('Escape');
