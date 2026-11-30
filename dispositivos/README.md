@@ -44,12 +44,13 @@ navegador ──POST {clave, accion, args}──▶ función de borde «disposit
 - `sql/002_deshacer.sql`: lo quita todo (**borra** también el historial).
 - `pruebas/sql_pruebas.sql`, `pruebas/sql_pruebas_pin_avisos.sql`, `pruebas/sql_pruebas_mejoras.sql` y `pruebas/sql_pruebas_centinela.sql`:
   pruebas de la base de datos para un Postgres local vacío (ver la cabecera de cada archivo). `pruebas/ui_estados.js` prueba la web en
-  Chromium con la función simulada (`node dispositivos/pruebas/ui_estados.js`, necesita Playwright).
+  Chromium con la función simulada (`node dispositivos/pruebas/ui_estados.js`, necesita Playwright). `pruebas/ui_menu_premium.js` prueba el menú de
+  coger / dejar / pasar (elegir persona con búsqueda, grupos y recientes, nota opcional) y el diseño apaisado.
 - `manifest.webmanifest`, `sw.js` e `icono-*.png`: la web se puede instalar en el móvil y abre sin cobertura (el service worker guarda
   solo la propia web y las tipografías; las llamadas al servidor nunca pasan por él). Para obligar a recargar a todos, cambiar `VERSION` en `sw.js`.
   El manifiesto lleva `"orientation": "any"` (vertical y horizontal, necesario en tablet); con `"portrait"` la app instalada se queda bloqueada en vertical.
-  En horizontal (tablet, `orientation:landscape`) los controles de «Ahora» pasan a una columna fija a la izquierda y los cuadros a la derecha;
-  en vertical no cambia nada. Si una app ya instalada sigue en vertical tras publicar: quitarla del inicio y volver a instalarla.
+  En horizontal (tablet, `orientation:landscape`) los controles de «Ahora» (Máquinas/Dispositivos, resumen, búsqueda, cierre) van arriba en dos filas
+  y los cuadros usan todo el ancho; en vertical no cambia nada. Si una app ya instalada sigue en vertical tras publicar: quitarla del inicio y volver a instalarla.
 
 Los datos iniciales (personas y dispositivos) y la clave **no están en este repositorio** (es público): se cargan aparte.
 
