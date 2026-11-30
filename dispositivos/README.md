@@ -45,7 +45,8 @@ navegador ──POST {clave, accion, args}──▶ función de borde «disposit
 - `pruebas/sql_pruebas.sql`, `pruebas/sql_pruebas_pin_avisos.sql`, `pruebas/sql_pruebas_mejoras.sql` y `pruebas/sql_pruebas_centinela.sql`:
   pruebas de la base de datos para un Postgres local vacío (ver la cabecera de cada archivo). `pruebas/ui_estados.js` prueba la web en
   Chromium con la función simulada (`node dispositivos/pruebas/ui_estados.js`, necesita Playwright). `pruebas/ui_menu_premium.js` prueba el menú de
-  coger / dejar / pasar (elegir persona con búsqueda, grupos y recientes, nota opcional) y el diseño apaisado.
+  coger / dejar / pasar (elegir persona con búsqueda, grupos y recientes, nota opcional), el diseño apaisado y que la pantalla de coger ocupe todo el ancho sin cortar nombres.
+  La elección de persona (`elegirPersona`, `abrirModal({ancho:true})`) abre una hoja a pantalla casi completa con fichas grandes (nombre entero, sin recortar) y el buscador junto a los filtros.
 - `manifest.webmanifest`, `sw.js` e `icono-*.png`: la web se puede instalar en el móvil y abre sin cobertura (el service worker guarda
   solo la propia web y las tipografías; las llamadas al servidor nunca pasan por él). Para obligar a recargar a todos, cambiar `VERSION` en `sw.js`.
   El manifiesto lleva `"orientation": "any"` (vertical y horizontal, necesario en tablet); con `"portrait"` la app instalada se queda bloqueada en vertical.

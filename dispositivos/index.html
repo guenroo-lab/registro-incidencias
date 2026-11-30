@@ -369,6 +369,44 @@ input[type=date]{min-width:0;max-width:100%}
   .pm-tile.principal{min-height:64px}
   .btn-operario.pers{min-height:56px}
 }
+/* pantalla de coger (elegir persona) a todo el ancho: fichas grandes y nombres siempre completos */
+.kback.ancho{padding:8px}
+.kmodal.prem.ancho{max-width:1320px;height:calc(100vh - 16px);height:calc(100dvh - 16px);max-height:none;border-radius:22px}
+.kmodal.prem.ancho .pm-cab{padding:16px 20px 12px 24px}
+.kmodal.prem.ancho .pm-ico{width:64px;height:64px;border-radius:20px}
+.kmodal.prem.ancho .pm-ico svg.i{width:34px;height:34px}
+.kmodal.prem.ancho .pm-tit h3{font-size:28px}
+.kmodal.prem.ancho .pm-sub{font-size:16px}
+.kmodal.prem.ancho .pm-cuerpo{padding:2px 24px 14px}
+.kmodal.prem.ancho .pm-pie{padding:14px 24px calc(18px + env(safe-area-inset-bottom))}
+.kmodal.prem.ancho .pm-pie .btn{min-height:66px;font-size:19px;border-radius:20px}
+.kmodal.prem.ancho .pm-pie .btn.borde{flex:0 1 190px}
+.kmodal.prem.ancho .pm-pregunta{font-size:20px;margin:14px 2px 8px}
+.pm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.pm-bar .buscador{flex:1 1 320px;margin:0}
+.pm-bar .pm-filtros{margin:0;flex:0 0 auto}
+.kmodal.prem.ancho .pm-buscar input{min-height:58px;font-size:19px;border-radius:18px}
+.kmodal.prem.ancho .pm-buscar svg.i{top:19px}
+.kmodal.prem.ancho .pm-filtros button{min-height:50px;padding:0 22px;font-size:16px}
+.kmodal.prem.ancho .pm-sec{font-size:13px;margin:18px 2px 10px}
+.kmodal.prem.ancho .pm-pers{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.kmodal.prem.ancho .btn-operario.pers{min-height:78px;padding:10px 16px;gap:14px;border-radius:20px}
+.kmodal.prem.ancho .pers-av{width:52px;height:52px;font-size:18px}
+.kmodal.prem.ancho .pers-av svg.i{width:26px;height:26px}
+.kmodal.prem.ancho .pers-nom{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:break-word;font-size:18px;line-height:1.2}
+.kmodal.prem.ancho .aviso-modal{font-size:15px}
+.kmodal.prem.ancho .pm-extra-fila .btn{min-height:52px;font-size:15px}
+.kmodal.prem.ancho .pm-addnota{min-height:50px;font-size:15px}
+@media (orientation:landscape) and (max-height:700px){
+  .kmodal.prem.ancho .pm-cab{padding:10px 16px 6px 20px}
+  .kmodal.prem.ancho .pm-ico{width:52px;height:52px}
+  .kmodal.prem.ancho .pm-tit h3{font-size:23px}
+  .kmodal.prem.ancho .pm-pie{padding:10px 20px 12px}
+  .kmodal.prem.ancho .pm-pie .btn{min-height:56px}
+  .kmodal.prem.ancho .btn-operario.pers{min-height:68px}
+  .kmodal.prem.ancho .pm-buscar input{min-height:50px}
+  .kmodal.prem.ancho .pm-filtros button{min-height:44px}
+}
 body.modal-abierto{overflow:hidden}
 .toasts{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:1100;pointer-events:none;padding:0 12px}
 .toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:480px;width:100%;padding:12px 14px;border-radius:14px;background:var(--text-100);color:var(--ink-950);font-size:14px;font-weight:700;box-shadow:0 12px 30px -12px rgba(0,0,0,.6)}
@@ -956,7 +994,7 @@ ol.pasos li{margin:0 0 6px}
       return btn;
     });
     var avisoError = h('div', { class: 'error-modal oculto', id: 'modalError', role: 'alert' });
-    var caja = h('div', { class: 'kmodal' + (o.prem ? ' prem' : '') + (o.largo ? ' kmodal-largo' : '') + (o.clase ? ' ' + o.clase : ''), role: o.obligatorio ? 'alertdialog' : 'dialog', 'aria-modal': 'true', 'aria-label': o.titulo, tabindex: '-1' }, o.prem ? [
+    var caja = h('div', { class: 'kmodal' + (o.prem ? ' prem' : '') + (o.ancho ? ' ancho' : '') + (o.largo ? ' kmodal-largo' : '') + (o.clase ? ' ' + o.clase : ''), role: o.obligatorio ? 'alertdialog' : 'dialog', 'aria-modal': 'true', 'aria-label': o.titulo, tabindex: '-1' }, o.prem ? [
       o.cabecera,
       h('div', { class: 'pm-cuerpo' }, [o.cuerpo || null, avisoError]),
       botones.length ? h('div', { class: 'fila-botones pm-pie' }, botones) : null
@@ -967,7 +1005,7 @@ ol.pasos li{margin:0 0 6px}
       avisoError,
       botones.length ? h('div', { class: 'fila-botones' }, botones) : null
     ]);
-    var fondo = h('div', { class: 'kback', onmousedown: function (ev) { if (ev.target === fondo && !ctl.ocupado && !o.obligatorio && !SOLTANDO_LARGA) ctl.cerrar(); } }, [caja]);
+    var fondo = h('div', { class: 'kback' + (o.ancho ? ' ancho' : ''), onmousedown: function (ev) { if (ev.target === fondo && !ctl.ocupado && !o.obligatorio && !SOLTANDO_LARGA) ctl.cerrar(); } }, [caja]);
     var previo = document.activeElement;
     var ctl = {
       el: caja, botones: o.botones || [], ocupado: false,
@@ -1549,9 +1587,10 @@ ol.pasos li{margin:0 0 6px}
     var filtro = null;
     var vacio = h('div', { class: 'pm-vacio oculto', text: 'Nadie con ese nombre.' });
     cuerpo.appendChild(h('div', { class: 'pm-pregunta', text: o.pregunta || '¿Quién eres?' }));
+    var barra = h('div', { class: 'pm-bar' });
     if (muchas) {
       filtro = h('input', { type: 'search', placeholder: 'Buscar nombre', 'aria-label': 'Buscar nombre', autocomplete: 'off', oninput: function () { aplicarFiltro(); } });
-      cuerpo.appendChild(h('div', { class: 'buscador pm-buscar' }, [ic('buscar'), filtro]));
+      barra.appendChild(h('div', { class: 'buscador pm-buscar' }, [ic('buscar'), filtro]));
     }
     var gruposCon = GRUPOS_PERS.filter(function (g) { return personas.some(function (p) { return p.grupo === g; }); });
     if (muchas && gruposCon.length > 1) {
@@ -1566,8 +1605,9 @@ ol.pasos li{margin:0 0 6px}
         chipsGrupo.push({ g: x[0], b: bt });
         filaGrupos.appendChild(bt);
       });
-      cuerpo.appendChild(filaGrupos);
+      barra.appendChild(filaGrupos);
     }
+    if (barra.firstChild) cuerpo.appendChild(barra);
     function seccion(titulo, lista, clave) {
       var rej = h('div', { class: 'pm-pers' });
       var propios = [];
@@ -1663,7 +1703,7 @@ ol.pasos li{margin:0 0 6px}
       }
     };
     var m = abrirModal({
-      titulo: o.titulo, prem: true,
+      titulo: o.titulo, prem: true, ancho: true,
       cabecera: cabeceraPrem(o.icono || 'mano', o.titulo, o.sub, o.disp ? chipsDe(o.disp) : null),
       cuerpo: cuerpo,
       botones: [{ texto: 'Cancelar', clase: 'borde', accion: function (mm) { mm.cerrar(); } }, principal],
