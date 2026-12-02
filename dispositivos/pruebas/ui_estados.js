@@ -110,7 +110,7 @@ function estadoInicial() {
   await page.waitForSelector('.op-estado');
   assert(!(await page.locator('#pinCampo').count()), 'cambiar el estado NO pide PIN');
   assert(!(await page.locator('.kmodal h3', { hasText: /Coger/ }).count()), 'la pulsación larga no deja abierto «Coger»');
-  const nombres = await page.locator('.op-estado b').allInnerTexts();
+  const nombres = await page.locator('.op-estado:not(.sr) b').allInnerTexts();
   assert.deepStrictEqual(nombres.map((x) => x.replace(' · ahora', '')), ['Operativo', 'Con fallo', 'Averiado', 'En reparación'], 'una máquina: operativo, con fallo, averiado, en reparación');
   assert(await page.locator('.op-estado.operativo').isDisabled(), 'ya operativo: ese botón no hace nada');
 
@@ -144,7 +144,7 @@ function estadoInicial() {
   assert.strictEqual(await icono(4), 'movil', 'un móvil sigue con su icono');
   await largo(cuadro(4));
   await page.waitForSelector('.op-estado');
-  const nm = (await page.locator('.op-estado b').allInnerTexts()).map((x) => x.replace(' · ahora', ''));
+  const nm = (await page.locator('.op-estado:not(.sr) b').allInnerTexts()).map((x) => x.replace(' · ahora', ''));
   assert.deepStrictEqual(nm, ['Operativo', 'Averiado', 'En reparación', 'Baja'], 'un móvil: operativo, averiado, en reparación, baja');
   await page.keyboard.press('Escape');
   await page.locator('.seccion', { hasText: 'Máquinas' }).click();

@@ -41,9 +41,17 @@ navegador ──POST {clave, accion, args}──▶ función de borde «disposit
   operativo), el **Historial** enseña los cambios de estado (acción `estado`, con razón, quién y estado anterior; los de Centinela salen como
   «Centinela») y `estado()` trae `estado_por`. `sync_centinela` y la zona de jefes siguen pidiendo PIN. A Centinela solo se le manda la razón si el
   estado no es operativo. `sql/009_deshacer.sql` + volver a ejecutar 008 lo deshace.
+- `sql/010_uso_sin_registro.sql` (requiere 001, 003, 007, 008 y 009; re-ejecutable): la acción **`uso_sin_registro`** (pulsación larga → «Lo está usando alguien
+  sin registrarse», sin PIN): deja el dispositivo cogido por el nombre reservado **«Sin registrar»** (un disparador cierra el caso solo al dejarlo, asignarlo o
+  darlo de baja), guarda un caso en `registro.usos_sin_registro` (quién avisó, a quién cree, nota, quién lo tenía antes) y avisa a Pedro por Centinela. Acciones
+  nuevas con PIN: `sin_registro` (casos de un periodo) y `aviso_sin_registro` (Centinela **reclama** los casos pendientes de avisar y, si el correo falla,
+  los **libera**). `estado()` trae `sin_registro` y `sin_registro_pend`; `a_estadisticas` suma un bloque `sin_registro` y no cuenta «Sin registrar» como persona.
+  El nombre queda reservado (ninguna persona puede llamarse así). Hay que **volver a desplegar** `supabase/dispositivos.ts` (lleva las tres acciones nuevas).
+  `sql/010_deshacer.sql` la quita (después, volver a ejecutar 007, 008 y 009; **borra** los casos guardados).
 - `sql/002_deshacer.sql`: lo quita todo (**borra** también el historial).
 - `pruebas/sql_pruebas.sql`, `pruebas/sql_pruebas_pin_avisos.sql`, `pruebas/sql_pruebas_mejoras.sql` y `pruebas/sql_pruebas_centinela.sql`:
-  pruebas de la base de datos para un Postgres local vacío (ver la cabecera de cada archivo). `pruebas/ui_estados.js` prueba la web en
+  pruebas de la base de datos para un Postgres local vacío (ver la cabecera de cada archivo); `pruebas/sql_pruebas_sin_registro.sql` prueba la 010 (cadena completa
+  001, 003, 007, 008, 009 y 010, esta última dos veces) y `pruebas/ui_sin_registro.js` la pantalla del uso sin registrar. `pruebas/ui_estados.js` prueba la web en
   Chromium con la función simulada (`node dispositivos/pruebas/ui_estados.js`, necesita Playwright). `pruebas/ui_menu_premium.js` prueba el menú de
   coger / dejar / pasar (elegir persona con búsqueda, grupos y recientes, nota opcional), el diseño apaisado y que la pantalla de coger ocupe todo el ancho sin cortar nombres.
   La elección de persona (`elegirPersona`, `abrirModal({ancho:true})`) abre una hoja a pantalla casi completa con fichas grandes (nombre entero, sin recortar) y el buscador junto a los filtros.
@@ -57,7 +65,7 @@ Los datos iniciales (personas y dispositivos) y la clave **no están en este rep
 
 ## Poner en marcha / mover a otro proyecto de Supabase
 
-1. Ejecutar `sql/001_registro_dispositivos.sql`, `sql/003_pin_y_avisos.sql`, `sql/007_mejoras.sql` y `sql/008_sincronizacion_centinela.sql` en el editor SQL del proyecto (si el editor
+1. Ejecutar `sql/001_registro_dispositivos.sql`, `sql/003_pin_y_avisos.sql`, `sql/007_mejoras.sql`, `sql/008_sincronizacion_centinela.sql`, `sql/009_estado_sin_pin_con_razon.sql` y `sql/010_uso_sin_registro.sql` en el editor SQL del proyecto (si el editor
    corta textos largos, partirlos por funciones en trozos de unos 8.000 caracteres).
 2. Cargar las personas y los dispositivos iniciales (o dejarlas vacías y usar Ajustes → Importar lista).
 3. Fijar la clave inicial (guardada con hash):
@@ -86,6 +94,11 @@ Los datos iniciales (personas y dispositivos) y la clave **no están en este rep
   averiado, en reparación y con fallo (mínimo 5 letras, Centinela la necesita), opcional para operativo («qué se ha hecho») y baja. Se ve en el
   cuadro y en la tarjeta, en el menú del estado (con quién y desde cuándo) y en el Historial (009). El «fuera de servicio» de antes es ahora «averiado» (los que estaban fuera
   pasaron a averiado).
+- **Uso sin registrar (010):** en la pulsación larga hay una opción aparte, **«Lo está usando alguien sin registrarse»**: se elige quién avisa, opcionalmente
+  quién cree que es y qué ha pasado, y el dispositivo queda como «SIN REGISTRAR» (cuadro rayado en rojo) desde ese momento (si lo tenía una persona, se
+  anota que lo deja con «Pasa a Sin registrar»). Se cierra solo cuando alguien lo **deja**, se **asigna a quien lo usa** («Asignarlo a quien lo usa», en su
+  menú) o lo coge otra persona. Un aviso rojo arriba cuenta cuántos hay en uso sin registrar, y las estadísticas enseñan los casos por dispositivo y cómo
+  acabó cada uno. Pedro recibe un correo desde Centinela (UN correo por pasada con los casos nuevos, solo a él) para hablarlo con la persona implicada.
 - **Sincronización con Centinela (008):** las pestañas **Dispositivos** y **Maquinaria** de Centinela son la fuente de las altas y de los
   estados, y Anubis es el puente (Supabase): Centinela manda su fotografía con `sync_centinela` y Anubis contesta con los cambios de estado
   hechos aquí que Centinela aún no ha reflejado; Centinela los aplica y los confirma en la siguiente llamada. Mientras un cambio de Anubis
