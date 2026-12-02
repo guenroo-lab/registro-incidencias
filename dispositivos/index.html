@@ -485,6 +485,12 @@ ol.pasos li{margin:0 0 6px}
 .pm-quien.sinreg .pers-av{background:var(--danger-fg);color:var(--danger-bg);border-color:var(--danger-fg)}
 .pm-quien.sinreg small,.pm-quien.sinreg b{color:var(--danger-fg)}
 .pm-quien .pm-det{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--text-300);overflow-wrap:anywhere}
+.pm-desc{border:2px dashed var(--danger-fg);background:var(--danger-bg)}
+.pm-desc .pers-av{background:var(--danger-bg);color:var(--danger-fg);border-color:var(--danger-fg)}
+.btn-operario.pers.pm-desc.activo .pers-av{background:var(--danger-fg);color:var(--danger-bg);border-color:var(--danger-fg)}
+.pm-desc-nom{min-width:0;font-size:15px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+.pm-desc-nom small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--text-300)}
+.pm-quien-sel{margin:4px 0 16px}
 .pm-tile.sr{border:2px dashed var(--danger-fg);background:var(--danger-bg);color:var(--danger-fg)}
 .pm-tile.sr svg.i{color:var(--danger-fg)}
 .op-estado.sr{border:2px dashed var(--danger-fg);background:var(--danger-bg)}
@@ -1431,7 +1437,7 @@ ol.pasos li{margin:0 0 6px}
   function casoSR(d) { return ((S.est && S.est.sin_registro) || []).filter(function (c) { return c.dispositivo_id === d.id; })[0] || null; }
   function textoCasoSR(c) {
     if (!c) return '';
-    var t = 'Avisó ' + c.por + ' a las ' + hora(new Date(c.ts).getTime());
+    var t = 'Lo anotó ' + c.por + ' a las ' + hora(new Date(c.ts).getTime());
     if (c.cree) t += ' · Cree que es: ' + c.cree;
     if (c.nota) t += ' · ' + c.nota;
     if (c.antes) t += ' · Figuraba: ' + c.antes;
@@ -1635,6 +1641,22 @@ ol.pasos li{margin:0 0 6px}
     var muchas = personas.length > 6;
     var filtro = null;
     var vacio = h('div', { class: 'pm-vacio oculto', text: 'Nadie con ese nombre.' });
+    var quienSel = null;      // o.quien: {etiqueta, pre}: lista desplegable de quién lo anota (jefe de equipo); obligatoria
+    if (o.quien) {
+      quienSel = h('select', { id: 'quienMov' });
+      quienSel.appendChild(h('option', { value: '', text: 'Elige quién eres' }));
+      var activas = S.est.personas.filter(function (p) { return p.activo; });
+      GRUPOS_PERS.forEach(function (g) {
+        var lista = activas.filter(function (p) { return p.grupo === g; });
+        if (!lista.length) return;
+        var og = h('optgroup', { label: g === 'Jefe' ? 'Jefes' : g === 'Operario' ? 'Operarios' : 'Otros' });
+        lista.forEach(function (p) { og.appendChild(h('option', { value: p.nombre, text: p.nombre })); });
+        quienSel.appendChild(og);
+      });
+      var preQ = o.quien.pre ? activas.filter(function (p) { return norm(p.nombre) === norm(o.quien.pre); })[0] : null;
+      if (preQ) quienSel.value = preQ.nombre;
+      cuerpo.appendChild(h('div', { class: 'grupo-campo pm-quien-sel' }, [h('label', { class: 'campo', for: 'quienMov', text: o.quien.etiqueta }), quienSel]));
+    }
     cuerpo.appendChild(h('div', { class: 'pm-pregunta', text: o.pregunta || '¿Quién eres?' }));
     var barra = h('div', { class: 'pm-bar' });
     if (muchas) {
@@ -1684,6 +1706,15 @@ ol.pasos li{margin:0 0 6px}
       if (delGrupo.length) seccion(g === 'Jefe' ? 'Jefes' : g === 'Operario' ? 'Operarios' : 'Otros', delGrupo, g);
     });
     cuerpo.appendChild(vacio);
+    var desconocido = false, botonDesc = null;     // o.sinNombre: opción «No sé quién es» (sin elegir a nadie de la lista)
+    if (o.sinNombre) {
+      botonDesc = h('button', { type: 'button', class: 'btn-operario pers pm-desc', 'aria-pressed': 'false', onclick: function () { elegirDesc(); } }, [
+        h('span', { class: 'pers-av', 'aria-hidden': 'true' }, [h('span', { class: 'ini', text: '?' }), ic('check')]),
+        h('span', { class: 'pm-desc-nom' }, [o.sinNombre.etiqueta, h('small', { text: o.sinNombre.texto || '' })])
+      ]);
+      cuerpo.appendChild(h('div', { class: 'pm-sec', text: 'Si no sabes quién es' }));
+      cuerpo.appendChild(h('div', { class: 'pm-pers' }, [botonDesc]));
+    }
 
     var nota = h('input', { type: 'text', id: 'notaMov', maxlength: '200', placeholder: o.notaPlaceholder || 'Nota (opcional)', autocomplete: 'off' });
     if (o.notaInicial) nota.value = o.notaInicial;
@@ -1692,10 +1723,11 @@ ol.pasos li{margin:0 0 6px}
     var botonNota = h('button', { type: 'button', class: 'btn mini borde pm-addnota' + (notaVisible ? ' oculto' : ''), onclick: function () {
       botonNota.classList.add('oculto'); campoNota.classList.remove('oculto'); nota.focus();
     } }, [ic('mas'), 'Añadir ' + (o.notaEtiqueta ? o.notaEtiqueta.toLowerCase() : 'nota') + ' (opcional)']);
-    var extraIn = null;       // campo opcional de una línea antes de la nota (o.extra: {etiqueta, placeholder, max})
+    var extraIn = null, extraCaja = null;       // campo opcional de una línea antes de la nota (o.extra: {etiqueta, placeholder, max, soloSinNombre})
     if (o.extra) {
       extraIn = h('input', { type: 'text', id: 'extraMov', maxlength: String(o.extra.max || 60), placeholder: o.extra.placeholder || '', autocomplete: 'off' });
-      cuerpo.appendChild(h('div', { class: 'grupo-campo pm-nota' }, [h('label', { class: 'campo', for: 'extraMov', text: o.extra.etiqueta }), extraIn]));
+      extraCaja = h('div', { class: 'grupo-campo pm-nota' + (o.extra.soloSinNombre ? ' oculto' : '') }, [h('label', { class: 'campo', for: 'extraMov', text: o.extra.etiqueta }), extraIn]);
+      cuerpo.appendChild(extraCaja);
     }
     cuerpo.appendChild(botonNota);
     cuerpo.appendChild(campoNota);
@@ -1719,23 +1751,34 @@ ol.pasos li{margin:0 0 6px}
       });
       vacio.classList.toggle('oculto', total > 0 || !personas.length);
     }
+    function elegirDesc() {
+      desconocido = true; elegido = null;
+      botonesPersona.forEach(function (x) { x.b.classList.remove('activo'); x.b.setAttribute('aria-pressed', 'false'); });
+      botonDesc.classList.add('activo'); botonDesc.setAttribute('aria-pressed', 'true');
+      if (extraCaja && o.extra.soloSinNombre) extraCaja.classList.remove('oculto');
+      principal.el.disabled = false;
+      principal.el.lastChild.textContent = o.sinNombre.boton || o.sinNombre.etiqueta;
+    }
     function elegir(nombre) {
-      elegido = nombre;
+      elegido = nombre; desconocido = false;
+      if (botonDesc) { botonDesc.classList.remove('activo'); botonDesc.setAttribute('aria-pressed', 'false'); }
+      if (extraCaja && o.extra.soloSinNombre) extraCaja.classList.add('oculto');
       botonesPersona.forEach(function (x) { var on = x.p.nombre === nombre; x.b.classList.toggle('activo', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       principal.el.disabled = false;
       principal.el.lastChild.textContent = o.boton(nombre);
     }
 
     var principal = {
-      texto: o.textoElegir || 'Elige quién eres', clase: '', icono: o.icono, deshabilitado: function () { return !elegido; },
+      texto: o.textoElegir || 'Elige quién eres', clase: '', icono: o.icono, deshabilitado: function () { return !elegido && !desconocido; },
       accion: function (m) {
-        if (!elegido) return;
+        if (!elegido && !desconocido) return;
+        if (quienSel && !quienSel.value) { m.error('Elige quién lo anota (jefe de equipo).'); quienSel.focus(); return; }
         if (o.notaObligatoria && nota.value.trim().length < (o.notaMin || 1)) { m.error(o.notaMensaje || 'Escribe qué le pasa.'); nota.focus(); return; }
         m.error('');
         m.ocupar(true);
         var texto = principal.el.lastChild.textContent;
         principal.el.lastChild.textContent = 'Guardando…';
-        o.enviar(elegido, nota.value.trim(), extraIn ? extraIn.value.trim() : '').then(function (r) {
+        o.enviar(elegido || '', nota.value.trim(), extraIn && !(o.extra.soloSinNombre && !desconocido) ? extraIn.value.trim() : '', quienSel ? quienSel.value : '').then(function (r) {
           if (r && r.ok === false) {
             m.ocupar(false); principal.el.lastChild.textContent = texto;
             if (r.codigo === 'ocupado' || r.codigo === 'fuera' || r.codigo === 'cambio') { aplicarEstado(r); pintarTodo(); }
@@ -1744,10 +1787,11 @@ ol.pasos li{margin:0 0 6px}
           }
           aplicarEstado(r);
           if (!o.noYo) { S.yo = elegido; lsSet('rd_yo', elegido); guardarReciente(elegido); }
+          else if (quienSel && quienSel.value) { S.yo = quienSel.value; lsSet('rd_yo', S.yo); }
           m.cerrar();
           pintarTodo();
           if (r && r.encolado) toast('Sin conexión: apuntado en este aparato. Se enviará solo cuando vuelva la cobertura.', 'aviso');
-          else if (o.hecho) toast(o.hecho(elegido, r), 'ok');
+          else if (o.hecho) toast(o.hecho(elegido || '', r), 'ok');
           if (o.cartel && !(r && r.ya)) cartel(o.cartel);
         }).catch(function (e) {
           if (silencio(e)) return;
@@ -1818,19 +1862,27 @@ ol.pasos li{margin:0 0 6px}
     });
   }
 
-  // pulsación larga → «Lo está usando alguien sin registrarse»: queda como «Sin registrar» y el jefe de área recibe el aviso
+  // pulsación larga → «Lo está usando alguien sin registrarse»: el jefe de equipo elige QUIÉN es (queda a su nombre) y se avisa al jefe de área;
+  // si no sabe quién es, queda como «Sin registrar» hasta que alguien lo asigne
   function accionSinRegistro(d) {
     var desde = d.desde ? new Date(d.desde).getTime() : 0;
     elegirPersona({
-      titulo: 'Lo usa alguien sin registrar', sub: d.nombre, icono: 'ojo', pre: S.yo, disp: d, sinOtras: true, pregunta: '¿Quién avisa?',
-      aviso: (d.tiene ? 'Ahora figura que lo tiene ' + d.tiene + ' desde ' + cuando(desde) + ': se anotará que ' + d.tiene + ' lo deja. ' : '')
-        + 'Quedará como «Sin registrar» desde ahora y se avisa al jefe de área para que lo hable con la persona.',
+      titulo: 'Lo usa alguien sin registrarse', sub: d.nombre, icono: 'ojo', pre: null, noYo: true, disp: d, sinOtras: true,
+      excluir: d.tiene ? [d.tiene] : [],
+      pregunta: '¿Quién lo está usando sin haberse registrado?', textoElegir: 'Elige quién lo usa',
+      aviso: (d.tiene ? 'Ahora figura que lo tiene ' + d.tiene + ' desde ' + cuando(desde) + ': se anotará que ' + d.tiene + ' lo deja. ' : 'Ahora figura libre. ')
+        + 'Queda a nombre de la persona que elijas, desde ahora, y se avisa al jefe de área para que lo hable con ella.',
       avisoClase: 'aviso',
-      boton: function (p) { return 'Avisar como ' + p; },
-      extra: { etiqueta: '¿Quién crees que es? (opcional)', placeholder: 'Nombre, empresa o cómo es', max: 60 },
+      quien: { etiqueta: 'Lo anota (jefe de equipo)', pre: S.yo },
+      boton: function (p) { return 'Registrar a ' + p + ' y avisar'; },
+      sinNombre: { etiqueta: 'No sé quién es', texto: 'Queda como «Sin registrar» hasta que alguien lo asigne', boton: 'Anotar sin identificar y avisar' },
+      extra: { etiqueta: '¿Quién crees que es? (opcional)', placeholder: 'Nombre, empresa o cómo es', max: 60, soloSinNombre: true },
       notaEtiqueta: 'Qué ha pasado', notaPlaceholder: 'Opcional: sin PDA, sin chaleco, dónde estaba…',
-      enviar: function (p, nota, cree) { return llamar('uso_sin_registro', { dispositivo_id: d.id, persona: p, cree: cree, nota: nota, tiene: d.tiene || '' }); },
-      hecho: function (p, r) { return (r && r.ya) ? d.nombre + ' ya constaba como uso sin registrar' : d.nombre + ': anotado como uso sin registrar · se avisa al jefe de área'; }
+      enviar: function (usuario, nota, cree, quien) { return llamar('uso_sin_registro', { dispositivo_id: d.id, persona: quien, usuario: usuario, cree: usuario ? '' : cree, nota: nota, tiene: d.tiene || '' }); },
+      hecho: function (usuario, r) {
+        if (r && r.ya) return d.nombre + ' ya constaba como uso sin registrar';
+        return usuario ? d.nombre + ' queda a nombre de ' + usuario + ' · se avisa al jefe de área' : d.nombre + ': anotado sin identificar · se avisa al jefe de área';
+      }
     });
   }
 
@@ -1914,7 +1966,7 @@ ol.pasos li{margin:0 0 6px}
       cuerpo.push(h('div', { class: 'sep-sr', text: 'Uso sin registrar' }));
       cuerpo.push(h('button', { type: 'button', class: 'op-estado sr', onclick: function () { cerrarModal(); accionSinRegistro(d); } },
         [ic('ojo'), h('div', null, [h('b', { text: 'Lo está usando alguien sin registrarse' }),
-          h('span', { text: 'Queda como «Sin registrar» y se avisa al jefe de área para que lo hable con la persona.' })])]));
+          h('span', { text: 'Eliges quién es: queda a su nombre y se avisa al jefe de área para que lo hable con ella.' })])]));
     }
     abrirModal({
       titulo: 'Estado de ' + d.nombre, sub: d.grupo + (d.serie ? ' · ' + d.serie : '') + (d.enlazado ? ' · se refleja en Centinela' : ''),
@@ -2175,7 +2227,7 @@ ol.pasos li{margin:0 0 6px}
       tarjetaEst('Traspasos', String(v.traspasos), 'borde-acento', 'de una persona a otra'),
       tarjetaEst('Paradas', String(v.paradas), v.paradas ? 'borde-aviso' : 'borde-ok', v.fuera_ahora ? v.fuera_ahora + ' fuera ahora' : 'fuera de servicio'),
       tarjetaEst('Sin registrar', String((r.sin_registro && r.sin_registro.total) || 0), r.sin_registro && r.sin_registro.total ? 'borde-mal' : 'borde-ok',
-        r.sin_registro && r.sin_registro.abiertos ? r.sin_registro.abiertos + ' en uso ahora' : 'usos sin apuntarse')
+        r.sin_registro && r.sin_registro.abiertos ? r.sin_registro.abiertos + ' sin identificar en uso' : 'usos sin apuntarse')
     ]));
 
     cont.appendChild(h('h2', { class: 'titulo-seccion', text: 'Quién lo usa más' }));
@@ -2212,12 +2264,17 @@ ol.pasos li{margin:0 0 6px}
     cont.appendChild(h('h2', { class: 'titulo-seccion', text: 'Usos sin registro ' + sr.total }));
     if (!sr.total) cont.appendChild(h('div', { class: 'vacio', text: 'Nadie ha usado nada sin apuntarse en este periodo.' }));
     var maxSR = (sr.por_dispositivo || []).reduce(function (m, x) { return Math.max(m, x.veces); }, 1);
+    var maxSP = (sr.por_persona || []).reduce(function (m, x) { return Math.max(m, x.veces); }, 1);
+    if ((sr.por_persona || []).length) cont.appendChild(h('div', { class: 'sep-sr', text: 'Quién no se registró' }));
+    (sr.por_persona || []).slice(0, 5).forEach(function (x) { cont.appendChild(filaBarra(x.persona, x.veces + (x.veces === 1 ? ' vez' : ' veces'), x.veces * 100 / maxSP, true)); });
+    if ((sr.por_dispositivo || []).length) cont.appendChild(h('div', { class: 'sep-sr', text: 'En qué dispositivos' }));
     (sr.por_dispositivo || []).slice(0, 5).forEach(function (x) { cont.appendChild(filaBarra(x.dispositivo, x.veces + (x.veces === 1 ? ' vez' : ' veces'), x.veces * 100 / maxSR, true)); });
     (sr.casos || []).forEach(function (c) {
-      var fin = c.abierto ? 'sigue en uso sin registrar' : c.cierre === 'asignado' ? 'asignado a ' + (c.cierre_a || '?') + ' (' + (c.cierre_por || '?') + ')' : 'devuelto (' + (c.cierre_por || '?') + ')';
+      var fin = c.abierto ? 'sigue en uso sin registrar' : c.cierre === 'identificado' ? 'quedó a nombre de ' + (c.cierre_a || c.usuario || '?')
+              : c.cierre === 'asignado' ? 'asignado a ' + (c.cierre_a || '?') + ' (' + (c.cierre_por || '?') + ')' : 'devuelto (' + (c.cierre_por || '?') + ')';
       cont.appendChild(h('div', { class: 'tarjeta borde-sinreg' }, [
-        h('div', { class: 'nombre', text: c.dispositivo + ' · ' + cuando(new Date(c.ts).getTime()) }),
-        h('p', { class: 'meta', text: 'Avisó ' + c.por + (c.cree ? ' · cree que es ' + c.cree : '') + (c.nota ? ' · ' + c.nota : '') + (c.antes ? ' · figuraba ' + c.antes : '') }),
+        h('div', { class: 'nombre', text: (c.usuario ? c.usuario + ' · ' : '') + c.dispositivo + ' · ' + cuando(new Date(c.ts).getTime()) }),
+        h('p', { class: 'meta', text: 'Lo anotó ' + c.por + (c.usuario ? '' : ' · sin identificar') + (c.cree ? ' · cree que es ' + c.cree : '') + (c.nota ? ' · ' + c.nota : '') + (c.antes ? ' · figuraba ' + c.antes : '') }),
         h('p', { class: 'meta', text: duracion(c.minutos * 60000) + ' · ' + fin })
       ]));
     });
