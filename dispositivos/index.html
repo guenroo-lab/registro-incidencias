@@ -475,6 +475,23 @@ ol.pasos li{margin:0 0 6px}
 .op-estado.fallo svg.i{color:#f0a020}.op-estado.averiado svg.i,.op-estado.reparacion svg.i,.op-estado.baja svg.i{color:var(--danger-fg)}.op-estado.operativo svg.i{color:var(--ok)}
 .op-estado:active{transform:scale(.985)}
 .pista-largo{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--text-500)}
+/* ——— uso sin registro: alguien lo usa sin haberse apuntado (consta como «Sin registrar») ——— */
+.cuadro.sinreg{background:repeating-linear-gradient(135deg,var(--danger-bg) 0 14px,var(--ink-900) 14px 28px);border:2px dashed var(--danger-fg);color:var(--danger-fg)}
+.cuadro.sinreg .cuadro-nom{color:var(--text-300);opacity:1}
+.cuadro.sinreg .cuadro-quien{font-size:13px;letter-spacing:.06em;display:inline-flex;align-items:center;gap:5px}
+.cuadro.sinreg .cuadro-quien svg.i{width:15px;height:15px;flex:none}
+.tarjeta.borde-sinreg{border-left:4px dashed var(--danger-fg)}
+.pm-quien.sinreg{border:2px dashed var(--danger-fg);background:var(--danger-bg)}
+.pm-quien.sinreg .pers-av{background:var(--danger-fg);color:var(--danger-bg);border-color:var(--danger-fg)}
+.pm-quien.sinreg small,.pm-quien.sinreg b{color:var(--danger-fg)}
+.pm-quien .pm-det{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--text-300);overflow-wrap:anywhere}
+.pm-tile.sr{border:2px dashed var(--danger-fg);background:var(--danger-bg);color:var(--danger-fg)}
+.pm-tile.sr svg.i{color:var(--danger-fg)}
+.op-estado.sr{border:2px dashed var(--danger-fg);background:var(--danger-bg)}
+.op-estado.sr svg.i{color:var(--danger-fg)}
+.op-estado.sr b,.op-estado.sr span{color:var(--danger-fg)}
+.aviso-modal.mal{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-fg)}
+.sep-sr{margin:14px 2px 8px;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--text-500)}
 .tarjeta.borde-fuera{border-left:4px solid var(--ink-600)}
 .barra .b-fuera{background:var(--ink-600)}
 .resumen.tres{grid-template-columns:1fr 1fr 1fr}
@@ -845,7 +862,7 @@ ol.pasos li{margin:0 0 6px}
   }
   // última copia del estado: sirve para abrir la app y ver el cuadro aunque no haya cobertura
   function guardarCacheEstado(j) {
-    try { lsSet('rd_estado', JSON.stringify({ t: Date.now(), d: { dispositivos: j.dispositivos, personas: j.personas, con_pin: !!j.con_pin, avisos: j.avisos || [] } })); } catch (e) {}
+    try { lsSet('rd_estado', JSON.stringify({ t: Date.now(), d: { dispositivos: j.dispositivos, personas: j.personas, con_pin: !!j.con_pin, avisos: j.avisos || [], sin_registro: j.sin_registro || [] } })); } catch (e) {}
   }
   function cargarCacheEstado() {
     try {
@@ -909,7 +926,7 @@ ol.pasos li{margin:0 0 6px}
   function aplicarEstado(j) {
     if (!j || !j.dispositivos) return;
     guardarCacheEstado(j);
-    S.est = { dispositivos: j.dispositivos, personas: j.personas, con_pin: !!j.con_pin, avisos: j.avisos || [] };
+    S.est = { dispositivos: j.dispositivos, personas: j.personas, con_pin: !!j.con_pin, avisos: j.avisos || [], sin_registro: j.sin_registro || [] };
     if (j.ahora) S.desfase = new Date(j.ahora).getTime() - Date.now();
     S.ultima = Date.now(); S.error = null;
     parchearPendientes();
@@ -1272,7 +1289,7 @@ ol.pasos li{margin:0 0 6px}
       ]),
       h('div', { class: 'ahora-cuerpo' }, [
         h('div', { id: 'lista' }),
-        h('p', { class: 'pista-largo', text: 'Mantén pulsado un cuadro para cambiar su estado y anotar la razón (con fallo, averiado, en reparación o baja).' })
+        h('p', { class: 'pista-largo', text: 'Mantén pulsado un cuadro para cambiar su estado y anotar la razón, o para avisar de que lo usa alguien sin registrarse.' })
       ])
     ]));
     v.appendChild(h('div', { id: 'instalar' }));
@@ -1309,6 +1326,13 @@ ol.pasos li{margin:0 0 6px}
       avAbiertos.forEach(function (a) { if (conAviso.indexOf(a.dispositivo) === -1) conAviso.push(a.dispositivo); });
       ban.appendChild(h('div', { class: 'aviso-modal banner-avisos', role: 'status' }, [ic('alerta'),
         h('span', { text: conAviso.length + (conAviso.length === 1 ? ' dispositivo con aviso: ' : ' dispositivos con aviso: ') + conAviso.slice(0, 4).join(', ') + (conAviso.length > 4 ? '…' : '') })]));
+    }
+
+    var sinReg = S.est.dispositivos.filter(function (d) { return d.activo && esSinReg(d); });
+    if (sinReg.length) {
+      var nomsSR = sinReg.slice(0, 4).map(function (d) { var c = /^(#\s*\d+)/.exec(d.nombre); return c ? c[1].replace(/\s+/g, '') : d.nombre; });
+      ban.appendChild(h('div', { class: 'aviso-modal mal ico banner-avisos', role: 'status' }, [ic('ojo'),
+        h('span', { text: sinReg.length + ' en uso sin registrar: ' + nomsSR.join(', ') + (sinReg.length > 4 ? '…' : '') + '. El jefe de área ya tiene el aviso.' })]));
     }
 
     var nCola = leerCola().length;
@@ -1401,6 +1425,18 @@ ol.pasos li{margin:0 0 6px}
 
   // «#12 Retráctil Linde» → número grande «#12» y nombre pequeño; si no lleva número, el nombre va grande
   function avisosDe(d) { return ((S.est && S.est.avisos) || []).filter(function (a) { return a.dispositivo_id === d.id; }); }
+  // «Sin registrar» = nombre reservado: alguien usa el dispositivo sin haberse apuntado (se avisa al jefe de área)
+  var SIN_REG = 'Sin registrar';
+  function esSinReg(d) { return !!d && d.tiene === SIN_REG; }
+  function casoSR(d) { return ((S.est && S.est.sin_registro) || []).filter(function (c) { return c.dispositivo_id === d.id; })[0] || null; }
+  function textoCasoSR(c) {
+    if (!c) return '';
+    var t = 'Avisó ' + c.por + ' a las ' + hora(new Date(c.ts).getTime());
+    if (c.cree) t += ' · Cree que es: ' + c.cree;
+    if (c.nota) t += ' · ' + c.nota;
+    if (c.antes) t += ' · Figuraba: ' + c.antes;
+    return t;
+  }
 
   function cuadroDispositivo(d) {
     var avs = avisosDe(d);
@@ -1409,10 +1445,14 @@ ol.pasos li{margin:0 0 6px}
     var largo8 = !!d.tiene && !!desde && ahora() - desde >= LIMITE_MS;
     var fuera = !!d.fuera;
     var fallo = d.estado === 'fallo' && !fuera;
+    var sr = esSinReg(d) && !fuera;
     var m = /^(#\s*\d+)\s+(.+)$/.exec(d.nombre);
     var grande = m ? m[1].replace(/\s+/g, '') : d.nombre, chico = m ? m[2] : (d.serie || '');
     var pie;
-    if (fuera) {
+    if (sr) {
+      pie = [h('span', { class: 'cuadro-quien' }, [ic('ojo'), 'SIN REGISTRAR']),
+             h('span', { class: 'cuadro-desde', text: largo8 ? 'lleva ' + duracion(ahora() - desde) : 'desde ' + cuando(desde) })];
+    } else if (fuera) {
       pie = [h('span', { class: 'cuadro-estado' }, [ic('ban'), etiquetaFuera(d)]),
              h('span', { class: 'cuadro-desde', text: d.tiene ? 'Lo tiene ' + d.tiene : (d.fuera_motivo || '') })];
     } else if (!d.tiene) {
@@ -1423,8 +1463,8 @@ ol.pasos li{margin:0 0 6px}
     }
     var btn = h('button', {
       type: 'button', title: (fuera || fallo) && (d.fuera_motivo || d.estado_nota) ? mayuscula1(fuera ? textoEstadoFuera(d) : 'con fallo') + ': ' + (d.fuera_motivo || d.estado_nota) : null,
-      class: 'cuadro ' + (fuera ? 'fuera' : !d.tiene ? 'libre' : largo8 ? 'exceso' : viejo ? 'viejo' : 'uso') + (fallo ? ' fallo' : ''),
-      'aria-label': d.nombre + ', ' + (fuera ? textoEstadoFuera(d) + (d.fuera_motivo ? ': ' + d.fuera_motivo : '') + (d.tiene ? ', lo tiene ' + d.tiene : '') : d.tiene ? 'ocupado por ' + d.tiene + ' desde ' + cuando(desde) : 'libre')
+      class: 'cuadro ' + (fuera ? 'fuera' : !d.tiene ? 'libre' : sr ? 'sinreg' : largo8 ? 'exceso' : viejo ? 'viejo' : 'uso') + (fallo ? ' fallo' : ''),
+      'aria-label': d.nombre + ', ' + (fuera ? textoEstadoFuera(d) + (d.fuera_motivo ? ': ' + d.fuera_motivo : '') + (d.tiene ? ', lo tiene ' + d.tiene : '') : sr ? 'lo usa alguien sin registrar desde ' + cuando(desde) : d.tiene ? 'ocupado por ' + d.tiene + ' desde ' + cuando(desde) : 'libre')
         + (fallo ? ', con fallo' + (d.estado_nota ? ': ' + d.estado_nota : '') : '') + (largo8 ? ', lleva más de ' + LIMITE_H + ' horas' : '') + (avs.length ? ', con aviso' : '') + (d.pendiente ? ', apunte sin enviar' : ''),
       onclick: function () { if (d.fuera) menuFuera(d); else if (d.tiene) menuDispositivo(d); else accionCoger(d); }
     }, [
@@ -1459,6 +1499,7 @@ ol.pasos li{margin:0 0 6px}
     var c = [h('span', { class: 'chip' }, [ic(iconoDe(d)), d.grupo + (d.serie ? ' · ' + d.serie : '')])];
     if (d.fuera) c.push(h('span', { class: 'chip fuera' }, [ic('ban'), mayuscula1(textoEstadoFuera(d))]));
     else if (d.estado === 'fallo') c.push(h('span', { class: 'chip fallo' }, [ic('alerta'), 'Con fallo']));
+    else if (esSinReg(d)) c.push(h('span', { class: 'chip mal' }, [ic('ojo'), 'Uso sin registrar']));
     else if (d.tiene) c.push(h('span', { class: 'chip acento' }, [ic('reloj'), 'En uso']));
     else c.push(h('span', { class: 'chip ok' }, [ic('check'), 'Libre']));
     return c;
@@ -1481,20 +1522,24 @@ ol.pasos li{margin:0 0 6px}
   function menuDispositivo(d) {
     var desde = new Date(d.desde).getTime();
     var largo8 = ahora() - desde >= LIMITE_MS;
+    var sr = esSinReg(d), caso = sr ? casoSR(d) : null;
     var m;
     function ir(fn) { return function () { m.cerrar(); fn(d); }; }
     var cuerpo = [
-      h('div', { class: 'pm-quien' + (largo8 ? ' exceso' : '') }, [
-        h('span', { class: 'pers-av', 'aria-hidden': 'true', text: iniciales(d.tiene) }),
-        h('div', null, [h('small', { text: 'Lo tiene' }), h('b', { text: d.tiene }), h('span', { class: 'pm-desde', text: 'desde ' + cuando(desde) + ' · ' + duracion(ahora() - desde) })])
+      h('div', { class: 'pm-quien' + (sr ? ' sinreg' : largo8 ? ' exceso' : '') }, [
+        h('span', { class: 'pers-av', 'aria-hidden': 'true', text: sr ? '?' : iniciales(d.tiene) }),
+        h('div', null, [h('small', { text: sr ? 'Lo usa' : 'Lo tiene' }), h('b', { text: sr ? 'Alguien sin registrar' : d.tiene }),
+          h('span', { class: 'pm-desde', text: 'desde ' + cuando(desde) + ' · ' + duracion(ahora() - desde) }),
+          caso ? h('span', { class: 'pm-det', text: textoCasoSR(caso) }) : null])
       ])
     ];
+    if (sr) cuerpo.push(callout('Está anotado como uso sin registrar y el jefe de área ya tiene el aviso. Cuando se sepa quién es, asígnaselo; si lo han dejado, pulsa «Dejar».', 'info'));
     if (d.estado === 'fallo') cuerpo.push(callout('Con fallo' + (d.estado_nota ? ': ' + d.estado_nota : '') + '.', ''));
     avisosDe(d).slice(0, 3).forEach(function (a) { cuerpo.push(callout(textoAviso(a), '')); });
     cuerpo.push(h('div', { class: 'pm-acc' }, [
       fichaAccion('principal', 'devolver', 'Dejar', d.grupo === 'Móvil / lector' ? 'Queda libre y en carga' : 'Queda libre para el siguiente', ir(accionDejar)),
-      fichaAccion('', 'cambio', 'Pasar a otra persona', null, ir(accionPasar)),
-      fichaAccion('', 'mano', 'Cogerlo yo', null, ir(accionCoger)),
+      fichaAccion('', 'cambio', sr ? 'Asignarlo a quien lo usa' : 'Pasar a otra persona', sr ? 'Queda a su nombre' : null, ir(accionPasar)),
+      fichaAccion('', 'mano', 'Cogerlo yo', sr ? 'Queda a tu nombre' : null, ir(accionCoger)),
       fichaAccion('suave', 'alerta', 'Avisar de un problema', null, ir(accionAvisar)),
       fichaAccion('suave', 'llave', 'Cambiar estado', null, ir(menuEstado))
     ]));
@@ -1524,7 +1569,8 @@ ol.pasos li{margin:0 0 6px}
     var avs = avisosDe(d);
     var largo8 = !!d.tiene && !!desde && ahora() - desde >= LIMITE_MS;
     var fuera = !!d.fuera;
-    var clase = 'tarjeta ' + (fuera ? 'borde-fuera' : !d.tiene ? 'borde-ok' : largo8 ? 'borde-mal' : viejo ? 'borde-aviso' : 'borde-acento');
+    var sr = esSinReg(d) && !fuera, caso = sr ? casoSR(d) : null;
+    var clase = 'tarjeta ' + (fuera ? 'borde-fuera' : !d.tiene ? 'borde-ok' : sr ? 'borde-sinreg' : largo8 ? 'borde-mal' : viejo ? 'borde-aviso' : 'borde-acento');
     var meta = [h('span', { class: 'meta' }, [ic(iconoDe(d)), ' ' + d.grupo + (d.serie ? ' · ' + d.serie : '')])];
     var estado;
     if (d.estado === 'fallo' && !fuera) meta.push(h('span', { class: 'chip fallo' }, [ic('alerta'), 'Con fallo' + (d.estado_nota ? ': ' + d.estado_nota : '')]));
@@ -1533,6 +1579,9 @@ ol.pasos li{margin:0 0 6px}
         h('span', { text: (d.fuera_motivo || 'sin motivo') + (d.tiene ? ' · lo tiene ' + d.tiene : '') })]);
     } else if (!d.tiene) {
       estado = h('div', { class: 'estado-linea' }, [h('span', { class: 'chip ok' }, [ic('check'), 'Libre'])]);
+    } else if (sr) {
+      estado = h('div', { class: 'estado-linea' }, [h('span', { class: 'chip mal' }, [ic('ojo'), 'Sin registrar']),
+        h('span', { text: 'Lo usa alguien sin registrar desde ' + cuando(desde) + (caso && caso.cree ? ' · cree que es ' + caso.cree : '') })]);
     } else {
       estado = h('div', { class: 'estado-linea' }, [
         largo8 ? h('span', { class: 'chip exceso' }, [ic('alerta'), 'Más de ' + LIMITE_H + ' h · ' + duracion(ahora() - desde)])
@@ -1548,7 +1597,7 @@ ol.pasos li{margin:0 0 6px}
       botones.push(h('button', { type: 'button', class: 'btn', onclick: function () { accionCoger(d); } }, [ic('mano'), 'Coger']));
     } else {
       botones.push(h('button', { type: 'button', class: 'btn', onclick: function () { accionDejar(d); } }, [ic('devolver'), 'Dejar']),
-                   h('button', { type: 'button', class: 'btn borde', onclick: function () { accionPasar(d); } }, [ic('cambio'), 'Pasar a otro']),
+                   h('button', { type: 'button', class: 'btn borde', onclick: function () { accionPasar(d); } }, [ic('cambio'), sr ? 'Asignarlo' : 'Pasar a otro']),
                    h('button', { type: 'button', class: 'btn borde', onclick: function () { accionCoger(d); } }, [ic('mano'), 'Cogerlo yo']));
     }
     botones.push(h('button', { type: 'button', class: 'btn mini borde', 'aria-label': 'Avisar de un problema de ' + d.nombre, onclick: function () { accionAvisar(d); } }, [ic('alerta'), 'Avisar']));
@@ -1643,9 +1692,14 @@ ol.pasos li{margin:0 0 6px}
     var botonNota = h('button', { type: 'button', class: 'btn mini borde pm-addnota' + (notaVisible ? ' oculto' : ''), onclick: function () {
       botonNota.classList.add('oculto'); campoNota.classList.remove('oculto'); nota.focus();
     } }, [ic('mas'), 'Añadir ' + (o.notaEtiqueta ? o.notaEtiqueta.toLowerCase() : 'nota') + ' (opcional)']);
+    var extraIn = null;       // campo opcional de una línea antes de la nota (o.extra: {etiqueta, placeholder, max})
+    if (o.extra) {
+      extraIn = h('input', { type: 'text', id: 'extraMov', maxlength: String(o.extra.max || 60), placeholder: o.extra.placeholder || '', autocomplete: 'off' });
+      cuerpo.appendChild(h('div', { class: 'grupo-campo pm-nota' }, [h('label', { class: 'campo', for: 'extraMov', text: o.extra.etiqueta }), extraIn]));
+    }
     cuerpo.appendChild(botonNota);
     cuerpo.appendChild(campoNota);
-    if (o.disp) {
+    if (o.disp && !o.sinOtras) {
       var extra = [h('button', { type: 'button', class: 'btn mini borde', onclick: function () { m.cerrar(); accionAvisar(o.disp); } }, [ic('alerta'), 'Avisar de un problema'])];
       if (!o.disp.fuera) extra.push(h('button', { type: 'button', class: 'btn mini borde', onclick: function () { m.cerrar(); accionFuera(o.disp); } }, [ic('ban'), 'Fuera de servicio']));
       cuerpo.appendChild(h('div', { class: 'pm-extra' }, [h('div', { class: 'pm-sec', text: 'Otras opciones' }), h('div', { class: 'pm-extra-fila' }, extra)]));
@@ -1681,7 +1735,7 @@ ol.pasos li{margin:0 0 6px}
         m.ocupar(true);
         var texto = principal.el.lastChild.textContent;
         principal.el.lastChild.textContent = 'Guardando…';
-        o.enviar(elegido, nota.value.trim()).then(function (r) {
+        o.enviar(elegido, nota.value.trim(), extraIn ? extraIn.value.trim() : '').then(function (r) {
           if (r && r.ok === false) {
             m.ocupar(false); principal.el.lastChild.textContent = texto;
             if (r.codigo === 'ocupado' || r.codigo === 'fuera' || r.codigo === 'cambio') { aplicarEstado(r); pintarTodo(); }
@@ -1725,7 +1779,8 @@ ol.pasos li{margin:0 0 6px}
     avisosDe(d).slice(0, 3).forEach(function (a) { avisos.push({ texto: textoAviso(a), clase: 'aviso' }); });
     elegirPersona({
       titulo: 'Coger', sub: d.nombre, icono: 'mano', pre: S.yo, disp: d,
-      aviso: d.tiene ? 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + '. Al cogerlo tú, se anota que ' + d.tiene + ' lo deja.' : null,
+      aviso: esSinReg(d) ? 'Lo usa alguien sin registrar desde ' + cuando(desde) + '. Al cogerlo tú, queda a tu nombre y se cierra el aviso.'
+           : d.tiene ? 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + '. Al cogerlo tú, se anota que ' + d.tiene + ' lo deja.' : null,
       avisoClase: 'aviso', avisos: avisos,
       boton: function (p) { return 'Coger como ' + p; },
       notaPlaceholder: 'Nota (opcional): para qué, dónde estará…',
@@ -1741,9 +1796,10 @@ ol.pasos li{margin:0 0 6px}
     if (d.grupo === 'Móvil / lector') avisos.push({ texto: 'Asegúrate de dejar bien conectado el dispositivo en carga.', clase: 'aviso' });
     elegirPersona({
       titulo: 'Dejar', sub: d.nombre, icono: 'devolver', pre: d.tiene, disp: d, pregunta: '¿Quién lo deja?',
-      aviso: 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + ' (' + duracion(ahora() - desde) + '). Elige quién lo deja.',
+      aviso: esSinReg(d) ? 'Lo usaba alguien sin registrar desde ' + cuando(desde) + ' (' + duracion(ahora() - desde) + '). Elige quién registra que queda libre.'
+           : 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + ' (' + duracion(ahora() - desde) + '). Elige quién lo deja.',
       avisoClase: 'info', avisos: avisos,
-      boton: function (p) { return norm(p) === norm(d.tiene) ? 'Dejar (' + p + ')' : 'Registrar el «dejar» como ' + p; },
+      boton: function (p) { return esSinReg(d) ? 'Dejar (lo registra ' + p + ')' : norm(p) === norm(d.tiene) ? 'Dejar (' + p + ')' : 'Registrar el «dejar» como ' + p; },
       notaPlaceholder: 'Nota (opcional): dónde lo dejas, avería…',
       enviar: function (p, nota) { return enviarMov('dejar', { dispositivo_id: d.id, persona: p, nota: nota, tiene: d.tiene }, { resumen: 'Dejar ' + d.nombre + ' (' + p + ')' }); },
       hecho: function (p, r) { return (r && r.ya) ? d.nombre + ' ya estaba libre' : d.nombre + ' queda libre'; },
@@ -1762,19 +1818,37 @@ ol.pasos li{margin:0 0 6px}
     });
   }
 
+  // pulsación larga → «Lo está usando alguien sin registrarse»: queda como «Sin registrar» y el jefe de área recibe el aviso
+  function accionSinRegistro(d) {
+    var desde = d.desde ? new Date(d.desde).getTime() : 0;
+    elegirPersona({
+      titulo: 'Lo usa alguien sin registrar', sub: d.nombre, icono: 'ojo', pre: S.yo, disp: d, sinOtras: true, pregunta: '¿Quién avisa?',
+      aviso: (d.tiene ? 'Ahora figura que lo tiene ' + d.tiene + ' desde ' + cuando(desde) + ': se anotará que ' + d.tiene + ' lo deja. ' : '')
+        + 'Quedará como «Sin registrar» desde ahora y se avisa al jefe de área para que lo hable con la persona.',
+      avisoClase: 'aviso',
+      boton: function (p) { return 'Avisar como ' + p; },
+      extra: { etiqueta: '¿Quién crees que es? (opcional)', placeholder: 'Nombre, empresa o cómo es', max: 60 },
+      notaEtiqueta: 'Qué ha pasado', notaPlaceholder: 'Opcional: sin PDA, sin chaleco, dónde estaba…',
+      enviar: function (p, nota, cree) { return llamar('uso_sin_registro', { dispositivo_id: d.id, persona: p, cree: cree, nota: nota, tiene: d.tiene || '' }); },
+      hecho: function (p, r) { return (r && r.ya) ? d.nombre + ' ya constaba como uso sin registrar' : d.nombre + ': anotado como uso sin registrar · se avisa al jefe de área'; }
+    });
+  }
+
   function accionPasar(d) {
     var desde = d.desde ? new Date(d.desde).getTime() : 0;
     var avisos = [];
     if (d.grupo === 'Máquina') avisos.push({ texto: 'Quien la reciba tiene que revisar el agua y el estado de la máquina.', clase: 'aviso' });
+    var sr = esSinReg(d);
     elegirPersona({
-      titulo: 'Pasar a otra persona', sub: d.nombre, icono: 'cambio', pre: null, excluir: [d.tiene], noYo: true,
-      textoElegir: 'Elige quién lo recibe', pregunta: '¿Quién lo recibe?',
-      aviso: 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + '. Se anota que ' + d.tiene + ' lo deja y que la otra persona lo coge, a la misma hora.',
+      titulo: sr ? 'Asignarlo a quien lo usa' : 'Pasar a otra persona', sub: d.nombre, icono: 'cambio', pre: null, excluir: [d.tiene], noYo: true,
+      textoElegir: sr ? 'Elige quién lo usa' : 'Elige quién lo recibe', pregunta: sr ? '¿Quién lo está usando?' : '¿Quién lo recibe?',
+      aviso: sr ? 'Lo usa alguien sin registrar desde ' + cuando(desde) + '. Queda a nombre de la persona que elijas y se cierra el aviso.'
+               : 'Lo tiene ' + d.tiene + ' desde ' + cuando(desde) + '. Se anota que ' + d.tiene + ' lo deja y que la otra persona lo coge, a la misma hora.',
       avisoClase: 'info', avisos: avisos,
-      boton: function (p) { return 'Pasar a ' + p; },
+      boton: function (p) { return sr ? 'Asignar a ' + p : 'Pasar a ' + p; },
       notaPlaceholder: 'Nota (opcional): dónde queda, para qué…',
-      enviar: function (p, nota) { return enviarMov('pasar', { dispositivo_id: d.id, persona: d.tiene, para: p, de: d.tiene, nota: nota }, { resumen: 'Pasar ' + d.nombre + ' de ' + d.tiene + ' a ' + p }); },
-      hecho: function (p, r) { return (r && r.ya) ? p + ' ya lo tenía' : d.nombre + ' pasa a ' + p; },
+      enviar: function (p, nota) { return enviarMov('pasar', { dispositivo_id: d.id, persona: sr ? p : d.tiene, para: p, de: d.tiene, nota: nota }, { resumen: 'Pasar ' + d.nombre + ' de ' + d.tiene + ' a ' + p }); },
+      hecho: function (p, r) { return (r && r.ya) ? p + ' ya lo tenía' : sr ? d.nombre + ' queda a nombre de ' + p : d.nombre + ' pasa a ' + p; },
       cartel: d.grupo === 'Máquina' ? { icono: iconoDe(d), titulo: 'Quien la recibe: revisa el agua y el estado', texto: d.nombre } : null
     });
   }
@@ -1834,6 +1908,14 @@ ol.pasos li{margin:0 0 6px}
     if (d.pendiente_cs) cuerpo.push(h('div', { class: 'aviso-modal info', text: 'Pendiente de reflejar en Centinela: se actualiza solo en unos minutos.' }));
     cuerpo.push(h('p', { class: 'meta', style: 'margin:0 0 8px', text: 'Elige el estado y en el siguiente paso escribe la razón.' }));
     cuerpo.push(lista);
+    if (esSinReg(d)) {
+      cuerpo.push(h('div', { class: 'aviso-modal info', style: 'margin-top:12px', text: 'Consta como uso sin registrar. ' + textoCasoSR(casoSR(d)) }));
+    } else {
+      cuerpo.push(h('div', { class: 'sep-sr', text: 'Uso sin registrar' }));
+      cuerpo.push(h('button', { type: 'button', class: 'op-estado sr', onclick: function () { cerrarModal(); accionSinRegistro(d); } },
+        [ic('ojo'), h('div', null, [h('b', { text: 'Lo está usando alguien sin registrarse' }),
+          h('span', { text: 'Queda como «Sin registrar» y se avisa al jefe de área para que lo hable con la persona.' })])]));
+    }
     abrirModal({
       titulo: 'Estado de ' + d.nombre, sub: d.grupo + (d.serie ? ' · ' + d.serie : '') + (d.enlazado ? ' · se refleja en Centinela' : ''),
       cuerpo: h('div', null, cuerpo), botones: [{ texto: 'Cerrar', clase: 'borde', accion: function (m) { m.cerrar(); } }]
@@ -2091,7 +2173,9 @@ ol.pasos li{margin:0 0 6px}
       tarjetaEst('Media por uso', v.usos ? (v.media_min < 1 ? '< 1 min' : duracion(v.media_min * 60000)) : '—', 'borde-acento'),
       tarjetaEst('Olvidos de +' + LIMITE_H + ' h', String(v.olvidos), v.olvidos ? 'borde-mal' : 'borde-ok', v.olvidos ? 'devueltos muy tarde' : 'ninguno'),
       tarjetaEst('Traspasos', String(v.traspasos), 'borde-acento', 'de una persona a otra'),
-      tarjetaEst('Paradas', String(v.paradas), v.paradas ? 'borde-aviso' : 'borde-ok', v.fuera_ahora ? v.fuera_ahora + ' fuera ahora' : 'fuera de servicio')
+      tarjetaEst('Paradas', String(v.paradas), v.paradas ? 'borde-aviso' : 'borde-ok', v.fuera_ahora ? v.fuera_ahora + ' fuera ahora' : 'fuera de servicio'),
+      tarjetaEst('Sin registrar', String((r.sin_registro && r.sin_registro.total) || 0), r.sin_registro && r.sin_registro.total ? 'borde-mal' : 'borde-ok',
+        r.sin_registro && r.sin_registro.abiertos ? r.sin_registro.abiertos + ' en uso ahora' : 'usos sin apuntarse')
     ]));
 
     cont.appendChild(h('h2', { class: 'titulo-seccion', text: 'Quién lo usa más' }));
@@ -2121,6 +2205,20 @@ ol.pasos li{margin:0 0 6px}
       cont.appendChild(h('div', { class: 'tarjeta borde-mal' }, [
         h('div', { class: 'nombre', text: o.persona + ' · ' + o.dispositivo }),
         h('p', { class: 'meta', text: 'Lo tuvo ' + duracion(o.minutos * 60000) + ' · del ' + cuando(new Date(o.desde).getTime()) + ' al ' + cuando(new Date(o.ts).getTime()) })
+      ]));
+    });
+
+    var sr = r.sin_registro || { total: 0, casos: [], por_dispositivo: [] };
+    cont.appendChild(h('h2', { class: 'titulo-seccion', text: 'Usos sin registro ' + sr.total }));
+    if (!sr.total) cont.appendChild(h('div', { class: 'vacio', text: 'Nadie ha usado nada sin apuntarse en este periodo.' }));
+    var maxSR = (sr.por_dispositivo || []).reduce(function (m, x) { return Math.max(m, x.veces); }, 1);
+    (sr.por_dispositivo || []).slice(0, 5).forEach(function (x) { cont.appendChild(filaBarra(x.dispositivo, x.veces + (x.veces === 1 ? ' vez' : ' veces'), x.veces * 100 / maxSR, true)); });
+    (sr.casos || []).forEach(function (c) {
+      var fin = c.abierto ? 'sigue en uso sin registrar' : c.cierre === 'asignado' ? 'asignado a ' + (c.cierre_a || '?') + ' (' + (c.cierre_por || '?') + ')' : 'devuelto (' + (c.cierre_por || '?') + ')';
+      cont.appendChild(h('div', { class: 'tarjeta borde-sinreg' }, [
+        h('div', { class: 'nombre', text: c.dispositivo + ' · ' + cuando(new Date(c.ts).getTime()) }),
+        h('p', { class: 'meta', text: 'Avisó ' + c.por + (c.cree ? ' · cree que es ' + c.cree : '') + (c.nota ? ' · ' + c.nota : '') + (c.antes ? ' · figuraba ' + c.antes : '') }),
+        h('p', { class: 'meta', text: duracion(c.minutos * 60000) + ' · ' + fin })
       ]));
     });
 
