@@ -54,6 +54,12 @@ navegador ──POST {clave, accion, args}──▶ función de borde «disposit
   avisar a Pedro. Sin `usuario` («No sé quién es») sigue como en 010 («Sin registrar», caso abierto, `cree` opcional). Los casos llevan `usuario`; `sr_resumen` suma
   `identificados`, `sin_identificar` y el ranking `por_persona`; el aviso trae `veces_persona_30d`. `sql/011_deshacer.sql` vuelve a la 010 (borra los casos
   identificados; después, volver a ejecutar 010).
+- `sql/012_nombre_desde_centinela.sql` (requiere 001, 003, 007, 008 y 009; re-ejecutable; no cambia `supabase/dispositivos.ts` ni Centinela): **el nombre de un dispositivo o
+  máquina vinculado sigue a Centinela**. Antes `sync_centinela` solo usaba el nombre para dar de alta un cuadro y un renombrado en Centinela nunca llegaba a Anubis. Ahora se guarda
+  en `dispositivos.origen_nombre` el último nombre que mandó Centinela y, cuando cambia, Anubis lo renombra (un nombre puesto a mano en Anubis se respeta mientras Centinela no
+  cambie el suyo; si el nombre ya lo lleva otro cuadro se añade « (2)»). La respuesta suma `resumen.renombrados` y la lista `renombrados` (antes/después). Los cuadros creados a mano
+  antes de la sincronización solo anotan el nombre de Centinela la primera vez. `pruebas/sql_pruebas_nombre_centinela.sql` prueba la cadena 001–012. `sql/012_deshacer.sql` vuelve
+  a la función de 009 y quita la columna.
 - `sql/002_deshacer.sql`: lo quita todo (**borra** también el historial).
 - `pruebas/sql_pruebas.sql`, `pruebas/sql_pruebas_pin_avisos.sql`, `pruebas/sql_pruebas_mejoras.sql` y `pruebas/sql_pruebas_centinela.sql`:
   pruebas de la base de datos para un Postgres local vacío (ver la cabecera de cada archivo); `pruebas/sql_pruebas_sin_registro.sql` prueba la 010 y la 011 (cadena completa
